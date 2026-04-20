@@ -1,0 +1,20 @@
+# LocalAI model configuration for Hailo-8L vision backend
+# Drop this file into LocalAI's models directory:
+#   /path/to/localai/models/hailo-vision-v1.yaml
+#
+# LocalAI must be started with:
+#   --external-grpc-backends "hailo-vision-v1:192.168.0.80:50051"
+# Or via environment variable in the Swarm stack:
+#   LOCALAI_EXTERNAL_GRPC_BACKENDS: "hailo-vision-v1:hailo-vision:50051"
+
+name: hailo-vision-v1
+backend: hailo-vision-v1
+
+description: "Hailo-8L hardware-accelerated object detection (YOLOv8s, COCO-80)"
+usage: "Send an image_url in the chat messages to detect objects using the Hailo AI Kit"
+
+parameters:
+  model: hailo-vision-v1
+
+known_usecases:
+  - chat

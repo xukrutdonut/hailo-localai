@@ -1,0 +1,81 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Hailo Vision Stack  –  Raspberry Pi 5 + Hailo-8L AI Kit
+#
+#   hailo-vision-http  – Flask / OpenAI-compatible REST  →  :8080
+#   hailo-vision-grpc  – LocalAI gRPC external backend   →  :50051
+#
+# LocalAI at 192.168.0.113 is already configured with:
+#   LOCALAI_EXTERNAL_GRPC_BACKENDS=hailo-vision-v1:192.168.0.80:50051
+#
+# Usage:
+#   docker compose up -d --build
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── 1. Hailo HTTP service ─────────────────────────────────────────────────
+  hailo-vision-http:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hailo-vision-service:latest
+    container_name: hailo-vision-http
+    restart: unless-stopped
+    ports:
+      - "18080:8080"
+    devices:
+      - /dev/hailo0:/dev/hailo0
+    volumes:
+      - /usr/share/hailo-models:/usr/share/hailo-models:ro
+    environment:
+      HAILO_HEF: /usr/share/hailo-models/yolov8s_h8l.hef
+      CONFIDENCE_THRESHOLD: "0.45"
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s   # Hailo device init can take ~30 s on first load
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - hailo-net
+
+  # ── 2. Hailo gRPC backend for LocalAI ────────────────────────────────────
+  hailo-vision-grpc:
+    build:
+      context: .
+      dockerfile: Dockerfile.grpc
+    image: hailo-vision-grpc:latest
+    container_name: hailo-vision-grpc
+    restart: unless-stopped
+    ports:
+      - "50051:50051"
+    environment:
+      HAILO_HTTP_BASE: http://hailo-vision-http:8080
+      GRPC_MAX_WORKERS: "4"
+    depends_on:
+      hailo-vision-http:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import grpc; ch=grpc.insecure_channel('localhost:50051'); ch.close()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - hailo-net
+
+networks:
+  hailo-net:
+    driver: bridge

@@ -1,0 +1,14 @@
+# Lightweight gRPC bridge between LocalAI and the Hailo HTTP service.
+# No GPU/PCIe access needed – it only does HTTP proxying + gRPC serving.
+FROM python:3.13-slim
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir grpcio protobuf
+
+# Copy generated proto stubs and the backend
+COPY backend_pb2.py backend_pb2_grpc.py hailo_grpc_backend.py ./
+
+EXPOSE 50051
+
+CMD ["python3", "hailo_grpc_backend.py", "--addr", "0.0.0.0:50051"]
